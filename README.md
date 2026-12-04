@@ -1,20 +1,24 @@
 # Moliya iOS app
 
-"Pul hisobi" Telegram botining alohida telefon ilovasi (PWA). Kirim-chiqim, hisoblar va kartalar, valyutalar, qarzlar, oylik foyda/zarar.
+"Pul hisobi" Telegram botining alohida iPhone ilovasi (Xcode loyihasi). Kirim-chiqim, hisoblar va kartalar, valyutalar, qarzlar, oylik foyda/zarar.
 
-Bot (`sh6shiy/pul-hisobi`) bundan mustaqil ishlaydi — bu repozitoriya botga tegmaydi.
+Bot (`sh6shiy/pul-hisobi`) bundan mustaqil ishlaydi. Bu repozitoriya botga tegmaydi.
 
-## iPhone'ga o'rnatish
-1. **Safari**'da oching: https://sh6shiy.github.io/Moliya-iOS-app/
-2. Ulashish tugmasi (□↑) → **Add to Home Screen** (Bosh ekranga qo'shish)
-3. Bosh ekrandagi "Pul hisobi" ikonkasi orqali oching
+## iPhone'ga o'rnatish (bepul Apple ID bilan, kabel orqali)
+1. Mac'da: `git clone https://github.com/sh6shiy/Moliya-iOS-app.git` va `Moliya.xcodeproj` ni Xcode'da oching.
+2. Chapdagi **Moliya** loyihasi → **Signing & Capabilities** → **Team**: Apple ID'ingizni tanlang (yo'q bo'lsa "Add Account…").
+   Agar "bundle identifier" xatosi chiqsa, `uz.sh6shiy.moliya` oxiriga biror harf qo'shing.
+3. iPhone'ni kabel bilan ulang, tepadagi qurilmalar ro'yxatidan iPhone'ni tanlang, ▶ (Run) ni bosing.
+4. Birinchi marta iPhone'da:
+   - Sozlamalar → Maxfiylik va xavfsizlik → **Developer Mode** → yoqing (telefon qayta yonadi).
+   - Sozlamalar → Umumiy → **VPN va qurilmani boshqarish** → Apple ID'ingiz → **Ishonish**.
+
+Bepul Apple ID bilan ilova **7 kunda** o'chib qoladi (ochilmaydi). Shunda 3-qadamni takrorlang: ma'lumotlar o'chmaydi.
 
 ## Botdan ma'lumotlarni ko'chirish
 Botda: Sozlamalar → Zaxira nusxa → Nusxa olish. Ilovada: Sozlamalar → Zaxiradan tiklash → joylashtiring.
 
-Ma'lumotlar faqat telefonda saqlanadi. Vaqti-vaqti bilan "Zaxira nusxa" olib qo'yish tavsiya etiladi.
-
-## Fayllar
-- `index.html` — butun ilova
-- `manifest.webmanifest`, `icons/` — o'rnatish va ikonka
-- `sw.js` — internetsiz ishlash; yangi versiya joylansa, ilova o'zi yangilanadi
+## Tuzilishi
+- `Moliya/index.html` — butun ilova (bot sahifasining nusxasi, Telegram'ga bog'liq qismlarsiz)
+- `Moliya/WebView.swift`, `Moliya/MoliyaApp.swift` — iPhone ilovasi qobig'i
+- Ma'lumotlar faqat iPhone'da saqlanadi. Vaqti-vaqti bilan "Zaxira nusxa" olib qo'ying.

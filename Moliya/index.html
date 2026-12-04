@@ -3,16 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#e6f3ff">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Pul hisobi">
 <title>Pul hisobi</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 /* Och havorang fon + shisha (glass) kartalar */
 :root{
@@ -886,7 +877,7 @@ function renderPlans(){
 }
 
 function renderSet(){
-  var sync = !hasCloud ? '📱 Ma’lumotlar faqat shu qurilmada saqlanmoqda (bot ichida ochilsa — Telegram bulutiga saqlanadi)'
+  var sync = !hasCloud ? '📱 Ma’lumotlar shu iPhone’da saqlanmoqda — vaqti-vaqti bilan “Zaxira nusxa” olib qo‘ying'
     : syncState==='ok' ? '☁️ Telegram bulutiga saqlangan — telefon almashtirsangiz ham yo‘qolmaydi'
     : syncState==='err' ? '⚠️ Bulutga saqlashda xato. Internetni tekshiring — keyingi o‘zgarishda qayta urinadi'
     : '⏳ Sinxronlanmoqda…';
@@ -1300,6 +1291,8 @@ function closeAllSheets(){ while(stack.length) closeTop(); }
 /* ---------- Eksport ---------- */
 function copyText(txt){
   var ok=false;
+  /* iPhone ilovasi: nusxa tizim buferiga to'g'ridan-to'g'ri yoziladi */
+  try{ if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.copy){ webkit.messageHandlers.copy.postMessage(String(txt)); toast('Nusxa olindi ✅'); return; } }catch(e){}
   try{ if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt); ok=true; } }catch(e){}
   if(!ok){ var ta=$('#bk'); if(ta){ ta.focus(); ta.select(); try{ ok=document.execCommand('copy'); }catch(e){} } }
   toast(ok?'Nusxa olindi ✅':'Matnni belgilab, qo‘lda nusxa oling');
@@ -1603,11 +1596,6 @@ if(hasCloud){
     go(str||LOCAL_RAW);
   }).catch(function(){ syncState='err'; go(LOCAL_RAW); if(!LOCKED) toast('Bulutdan yuklab bo‘lmadi — mahalliy nusxa ko‘rsatilmoqda'); });
 } else startWith(LOCAL_RAW);
-/* ---------- Telefon ilovasi (PWA): oflayn ishlash + ma'lumotni brauzer o'chirib yubormasligi ---------- */
-if(!inTG && 'serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
-  window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
-}
-if(!inTG){ try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){} }
 })();
 </script>
 </body>
