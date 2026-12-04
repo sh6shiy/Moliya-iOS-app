@@ -11,7 +11,7 @@ struct WebView: UIViewRepresentable {
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "copy")
         // Oynalar (masalan "Yangi yozuv") pastida "Saqlash" tugmasi to'liq ko'rinishi uchun qo'shimcha joy
-        let css = ".sheet .in{padding-bottom:calc(120px + env(safe-area-inset-bottom)) !important}"
+        let css = ".sheet .in{padding-bottom:calc(120px + env(safe-area-inset-bottom)) !important}html,body,.sheet{overscroll-behavior-y:auto !important}"
         let js = "var s=document.createElement('style');s.textContent='\(css)';document.head.appendChild(s);"
         config.userContentController.addUserScript(
             WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
@@ -26,7 +26,9 @@ struct WebView: UIViewRepresentable {
         web.backgroundColor = UIColor(red: 0.894, green: 0.945, blue: 1.0, alpha: 1)
         web.scrollView.backgroundColor = web.backgroundColor
         web.scrollView.contentInsetAdjustmentBehavior = .never
-        web.scrollView.bounces = false
+        // Telegram'dagidek: chetga yetganda cho'zilib, qo'yib yuborilganda joyiga qaytadi
+        web.scrollView.bounces = true
+        web.scrollView.alwaysBounceVertical = true
         web.allowsBackForwardNavigationGestures = false
 
         if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
