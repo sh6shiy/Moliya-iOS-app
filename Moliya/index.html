@@ -136,6 +136,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
 .wallet.c-EGP{background:linear-gradient(135deg,#f59e0b,#c2410c)}
 .wallet.c-X{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
 .curadd{margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.55);border:1px solid rgba(47,124,246,.25)}
+.curadd.hide{display:none}
 .seg button.plus{flex:0 0 44px;font-weight:700;font-size:18px}
 .wallet.addw{min-width:120px;background:rgba(255,255,255,.55);border:2px dashed rgba(47,124,246,.45);color:var(--acc,#2f7cf6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;font-size:13px;font-weight:600}
 .wallet.addw::before,.wallet.addw::after{display:none}
@@ -362,6 +363,9 @@ function regCur(c){
   if(CUR_LIST.indexOf(c)<0) CUR_LIST.push(c);
   return true;
 }
+/* Sozlamalarda olib tashlangan valyutalar (S.settings.hc) tanlovlarda ko'rinmaydi; USD — asosiy, olib tashlanmaydi */
+function hidCur(c){ return c!=='USD' && (S.settings.hc||[]).indexOf(c)>=0; }
+function visCurs(sel){ return CUR_LIST.filter(function(c){ return !hidCur(c) || c===sel; }); }
 function fmtC(n,c){
   var d=(CURS[c]||CURS.USD).dec, neg=n<0; n=Math.abs(n);
   var parts=n.toFixed(d).split('.');
@@ -896,11 +900,14 @@ function renderSet(){
     '<span class="lbl" style="margin-top:0">Oylik chiqim byudjeti, $ (0 — o‘chirilgan)</span><input class="inp" id="setBudget" inputmode="decimal" value="'+inputVal(S.settings.budget,'USD')+'" placeholder="masalan: 500">'+
   '</div>';
   var ra=S.settings.ratesAt?new Date(S.settings.ratesAt):null;
-  h+='<h2>Valyuta kurslari</h2><div class="card">'+
-    '<p class="small muted" style="margin:0 0 10px">Umumiy kirim, chiqim va foyda <b>dollarda</b> hisoblanadi. Har bir yozuv kiritilgan paytdagi kurs bo‘yicha dollarga o‘giriladi va shu qiymat saqlanib qoladi. Tarixda esa summa siz kiritgan valyutada ko‘rinadi.</p>'+
-    '<span class="lbl" style="margin-top:0">1 $ = … so‘m</span><input class="inp" id="rUZS" inputmode="decimal" value="'+fmt(rate('UZS'))+'">'+
-    '<span class="lbl">1 $ = … junayh</span><input class="inp" id="rEGP" inputmode="decimal" value="'+fmt(rate('EGP'))+'">'+
-    (S.settings.xc||[]).map(function(c){ return '<span class="lbl">1 $ = … '+esc(CURS[c].name)+' ('+c+')</span><input class="inp" id="r'+c+'" inputmode="decimal" value="'+inputVal(rate(c),'USD').replace(/^$/,'0')+'">'; }).join('')+
+  var curRow=function(c,lbl,val){ return '<span class="lbl">'+lbl+'</span><div class="row" style="gap:8px"><input class="inp" style="margin:0" id="r'+c+'" inputmode="decimal" value="'+val+'"><button class="btn" style="margin:0;flex:none;width:52px" data-act="curDel" data-c="'+c+'" aria-label="Olib tashlash">✕</button></div>'; };
+  h+='<h2>Valyutalar</h2><div class="card">'+
+    '<p class="small muted" style="margin:0 0 10px">Umumiy kirim, chiqim va foyda <b>dollarda</b> hisoblanadi. Har bir yozuv kiritilgan paytdagi kurs bo‘yicha dollarga o‘giriladi va shu qiymat saqlanib qoladi. Tarixda esa summa siz kiritgan valyutada ko‘rinadi. Keraksiz valyutani ✕ bilan olib tashlang — u kiritish oynasida ko‘rinmaydi.</p>'+
+    '<div class="row between small" style="margin:0 4px"><span>$ Dollar (USD)</span><span class="muted">asosiy valyuta</span></div>'+
+    (hidCur('UZS')?'':curRow('UZS','1 $ = … so‘m',fmt(rate('UZS'))))+
+    (hidCur('EGP')?'':curRow('EGP','1 $ = … junayh',fmt(rate('EGP'))))+
+    (S.settings.xc||[]).filter(function(c){ return !hidCur(c); }).map(function(c){ return curRow(c,'1 $ = … '+esc(CURS[c].name)+' ('+c+')',inputVal(rate(c),'USD').replace(/^$/,'0')); }).join('')+
+    '<button class="btn block" style="margin-top:14px" data-act="curPlus" data-p="set">+ Valyuta qo‘shish</button>'+curAddBox('set')+
     '<div class="row between" style="margin-top:14px"><span class="grow small">Kursni avtomatik yangilash<div class="muted">'+(ra?'Oxirgi yangilanish: '+dayLabel(ra)+', '+pad(ra.getHours())+':'+pad(ra.getMinutes()):'Hali yangilanmagan')+'</div></span>'+
     '<button class="chip'+(S.settings.ratesAuto?' on':'')+'" data-act="rauto">'+(S.settings.ratesAuto?'Yoqilgan':'O‘chirilgan')+'</button></div>'+
     '<button class="btn block" data-act="rnow">🔄 Kursni hozir yangilash</button>'+
@@ -947,15 +954,17 @@ function segHtml(id,opts,val,cb){
   return '<div class="seg" id="'+id+'" data-v="'+esc(val)+'"'+(cb?' data-cb="'+cb+'"':'')+'>'+opts.map(function(o){ return '<button class="'+(o[2]||'n')+(o[0]===val?' on':'')+'" data-act="segpick" data-v="'+esc(o[0])+'">'+o[1]+'</button>'; }).join('')+'</div>';
 }
 function curSeg(id,val,plus){
-  var h=segHtml(id,CUR_LIST.map(function(c){return [c,BASE_CUR[c]?CURS[c].name:c];}),val);
+  var h=segHtml(id,visCurs(val).map(function(c){return [c,BASE_CUR[c]?CURS[c].name:c];}),val);
   if(plus) h=h.replace(/<\/div>$/,'<button class="n plus" data-act="curPlus" data-for="'+id+'" aria-label="Valyuta qo‘shish">+</button></div>');
   return h;
 }
-function curAddBox(){
-  var have=CUR_LIST;
-  return '<div class="curadd hide" id="curAdd"><div class="small muted" style="margin-bottom:8px">Valyutani tanlang yoki 3 harfli kodini yozing (masalan: RUB, EUR, KZT)</div>'+
-    '<div class="chips">'+Object.keys(POP_CUR).filter(function(c){return have.indexOf(c)<0;}).map(function(c){ return '<button class="chip" data-act="curNew" data-c="'+c+'">'+c+' · '+esc(POP_CUR[c][0])+'</button>'; }).join('')+'</div>'+
-    '<div class="row" style="gap:8px;margin-top:10px"><input class="inp" id="curCode" maxlength="3" placeholder="Kod: RUB" style="margin:0;text-transform:uppercase"><button class="btn primary" style="margin:0;flex:none" data-act="curNew">Qo‘shish</button></div></div>';
+function curAddBox(p){
+  p=p||'cur';
+  var have=visCurs(), cand=Object.keys(POP_CUR);
+  CUR_LIST.forEach(function(c){ if(c!=='USD' && cand.indexOf(c)<0) cand.unshift(c); });
+  return '<div class="curadd hide" id="'+p+'Add"><div class="small muted" style="margin-bottom:8px">Valyutani tanlang yoki 3 harfli kodini yozing (masalan: RUB, EUR, KZT)</div>'+
+    '<div class="chips">'+cand.filter(function(c){return have.indexOf(c)<0;}).map(function(c){ return '<button class="chip" data-act="curNew" data-p="'+p+'" data-c="'+c+'">'+c+' · '+esc(CURS[c]?CURS[c].name:POP_CUR[c][0])+'</button>'; }).join('')+'</div>'+
+    '<div class="row" style="gap:8px;margin-top:10px"><input class="inp" id="'+p+'Code" maxlength="3" placeholder="Kod: RUB" style="margin:0;text-transform:uppercase"><button class="btn primary" style="margin:0;flex:none" data-act="curNew" data-p="'+p+'">Qo‘shish</button></div></div>';
 }
 function walSelect(id,val,none){
   return '<select class="inp" id="'+id+'">'+(none?'<option value="">— Hisobga ta’sir qilmasin</option>':'')+S.wallets.map(function(w){ return '<option value="'+esc(w.id)+'"'+(w.id===val?' selected':'')+'>'+esc(w.e+' '+w.name+' ('+CURS[w.cur].sym+')')+'</option>'; }).join('')+'</select>';
@@ -1014,7 +1023,12 @@ function drawForm(){
   if(X || same.length===1){ sub.style.display='none'; sub.innerHTML=''; }
   else if(!same.length){ sub.style.display=''; var cw=walOf(F.w); sub.innerHTML='<div class="small muted" style="margin:0 4px">'+esc(CURS[F.cur].name)+' hisobi yo‘q — summa kurs bo‘yicha “'+esc(cw.e+' '+cw.name)+'” hisobiga yoziladi</div>'; }
   else { sub.style.display=''; sub.innerHTML=same.map(function(w){ return '<button class="chip'+(F.w===w.id?' on':'')+'" data-act="fwal" data-id="'+esc(w.id)+'">'+esc(w.e+' '+w.name)+'</button>'; }).join(''); }
-  if(!X) $('#txCats').innerHTML=catsFor(F.t).map(function(c){ return '<button class="chip'+(F.c===c.id?' on':'')+'" data-act="fcat" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+'</button>'; }).join('');
+  if(!X) $('#txCats').innerHTML=(F.catEdit?'<div class="small muted" style="width:100%;margin:0 4px 2px">O‘zgartirish yoki o‘chirish uchun kategoriyani bosing</div>':'')+
+    catsFor(F.t).map(function(c){ return F.catEdit
+      ? '<button class="chip" style="border-style:dashed" data-act="editCat" data-id="'+esc(c.id)+'">✏️ '+esc(c.e+' '+c.name)+'</button>'
+      : '<button class="chip'+(F.c===c.id?' on':'')+'" data-act="fcat" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+'</button>'; }).join('')+
+    '<button class="chip" style="border-style:dashed" data-act="editCat" data-id="" data-t="'+F.t+'">+ Yangi</button>'+
+    '<button class="chip'+(F.catEdit?' on':'')+'" data-act="catEditT" aria-label="Kategoriyalarni tahrirlash">'+(F.catEdit?'✓ Tayyor':'<span style="font-size:18px;line-height:1">⚙️</span>')+'</button>';
   $('#txWal').innerHTML=S.wallets.map(function(w){ return '<button class="chip'+(F.w===w.id?' on':'')+'" data-act="fwal" data-id="'+esc(w.id)+'">'+esc(w.e+' '+w.name)+'</button>'; }).join('');
   $('#txWal2').innerHTML=S.wallets.map(function(w){ return '<button class="chip'+(F.w2===w.id?' on':'')+'" data-act="fwal2" data-id="'+esc(w.id)+'"'+(w.id===F.w?' disabled':'')+'>'+esc(w.e+' '+w.name)+'</button>'; }).join('');
   $('#amt2Wrap').style.display=(X && F.cur!==F.cur2)?'':'none';
@@ -1022,8 +1036,9 @@ function drawForm(){
   $('#txDate').value=F.d;
   var TXL={UZS:'so‘m',USD:'$ dollar',EGP:'junayh'};
   if(CUR_LIST.indexOf(F.cur)<0) regCur(F.cur);
-  $('#txCurSeg').innerHTML=CUR_LIST.map(function(c){ return '<button class="n'+(c===F.cur?' on':'')+'" data-act="fcur" data-c="'+c+'">'+(TXL[c]||esc(c))+'</button>'; }).join('');
-  $('#txCurSeg').style.overflowX=CUR_LIST.length>4?'auto':'';
+  var vc=visCurs(F.cur);
+  $('#txCurSeg').innerHTML=vc.map(function(c){ return '<button class="n'+(c===F.cur?' on':'')+'" data-act="fcur" data-c="'+c+'">'+(TXL[c]||esc(c))+'</button>'; }).join('');
+  $('#txCurSeg').style.overflowX=vc.length>4?'auto':'';
   $('#txCur').textContent=CURS[F.cur].sym;
   $('#repChip').style.display=(!F.id && !X)?'':'none';
   $('#repChip').classList.toggle('on',!!F.rep);
@@ -1096,6 +1111,7 @@ function editWal(id){
   bindAmt($('#wI'));
 }
 /* hisob formasida valyutani qayta chizib, berilganini tanlash */
+function curAdded(p,c){ if(p==='set'){ render(); return; } pickWalCur(c); }
 function pickWalCur(c){
   var s=$('#wCur'); if(!s) return;
   s.outerHTML=curSeg('wCur',c,true);
@@ -1448,22 +1464,36 @@ var A={
     else { var nc={id:'c'+uid(),t:el.dataset.t,e:e,name:name,col:col}; if(nc.t==='e'&&lim>0){ nc.limit=lim; nc.lc=lc; } var oi=-1;
       S.cats.forEach(function(c,i){ if(c.id===nc.t+'_other') oi=i; }); if(oi>=0) S.cats.splice(oi,0,nc); else S.cats.push(nc); }
     save(); closeTop(); render(); hap('ok'); toast('Kategoriya saqlandi');
+    if(stack.indexOf('txSheet')>=0){ if(!id && nc && nc.t===F.t){ F.c=nc.id; F.catEdit=false; } drawForm(); }
   },
   delCat:function(el){ var id=el.dataset.id, c=catOf(id); ask('“'+c.name+'” kategoriyasini o‘chirasizmi?').then(function(ok){ if(!ok) return;
     S.tx.forEach(function(x){ if(x.c===id) x.c=c.t+'_other'; }); S.rec.forEach(function(r){ if(r.c===id) r.c=c.t+'_other'; });
-    S.cats=S.cats.filter(function(z){return z.id!==id;}); save(); closeTop(); render(); toast('O‘chirildi'); }); },
+    S.cats=S.cats.filter(function(z){return z.id!==id;}); save(); closeTop(); render(); toast('O‘chirildi');
+    if(stack.indexOf('txSheet')>=0){ if(F.c===id) F.c=null; drawForm(); } }); },
   editWal:function(el){ editWal(el.dataset.id); },
-  curPlus:function(){ var b=$('#curAdd'); if(b){ b.classList.toggle('hide'); hap(); if(!b.classList.contains('hide')) setTimeout(function(){ b.scrollIntoView({block:'nearest',behavior:'smooth'}); },50); } },
+  curDel:function(el){ var c=el.dataset.c; if(!c||c==='USD') return;
+    if(S.wallets.some(function(w){return w.cur===c;})){ hap('err'); toast('Avval shu valyutadagi hisobni o‘zgartiring yoki o‘chiring'); return; }
+    ask('“'+CURS[c].name+'” valyutasini ro‘yxatdan olib tashlaysizmi? Eski yozuvlar o‘z valyutasida qoladi.').then(function(ok){ if(!ok) return;
+      var used=JSON.stringify([S.tx,S.rec,S.debts,S.goals,S.cats]).indexOf('"'+c+'"')>=0;
+      S.settings.hc=(S.settings.hc||[]).filter(function(z){return z!==c;});
+      if(!BASE_CUR[c] && !used){ S.settings.xc=(S.settings.xc||[]).filter(function(z){return z!==c;}); delete S.settings.rates[c]; CUR_LIST=CUR_LIST.filter(function(z){return z!==c;}); }
+      else S.settings.hc.push(c);
+      save(); render(); hap('ok'); toast(CURS[c].name+' olib tashlandi'); }); },
+  catEditT:function(){ F.catEdit=!F.catEdit; drawForm(); hap(); },
+  curPlus:function(el){ var b=$('#'+((el&&el.dataset.p)||'cur')+'Add'); if(b){ b.classList.toggle('hide'); hap(); if(!b.classList.contains('hide')) setTimeout(function(){ b.scrollIntoView({block:'nearest',behavior:'smooth'}); },50); } },
   curNew:function(el){
-    var c=(el.dataset.c||($('#curCode')?$('#curCode').value:'')).trim().toUpperCase();
+    var p=el.dataset.p||'cur', ci=$('#'+p+'Code');
+    var c=(el.dataset.c||(ci?ci.value:'')).trim().toUpperCase();
     if(!/^[A-Z]{3}$/.test(c)){ hap('err'); toast('3 harfli valyuta kodini yozing, masalan: RUB'); return; }
-    if(CUR_LIST.indexOf(c)>=0){ pickWalCur(c); return; }
+    if(CUR_LIST.indexOf(c)>=0){
+      if(hidCur(c)){ S.settings.hc=S.settings.hc.filter(function(z){return z!==c;}); save(); hap('ok'); toast(CURS[c].name+' qayta qo‘shildi'); }
+      curAdded(p,c); return; }
     toast('Kurs olinmoqda…');
     fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.json();}).then(function(j){
       var v=j&&j.result==='success'&&j.rates?+j.rates[c]:0;
       if(!(v>0)){ hap('err'); toast('“'+c+'” valyutasi topilmadi — kodni tekshiring'); return; }
       regCur(c); S.settings.xc=(S.settings.xc||[]).concat([c]); S.settings.rates[c]=Math.round(v*1e4)/1e4; save();
-      pickWalCur(c); hap('ok'); toast(CURS[c].name+' qo‘shildi · 1 $ = '+fmt(S.settings.rates[c])+' '+CURS[c].sym);
+      curAdded(p,c); hap('ok'); toast(CURS[c].name+' qo‘shildi · 1 $ = '+fmt(S.settings.rates[c])+' '+CURS[c].sym);
     }).catch(function(){ hap('err'); toast('Kursni olib bo‘lmadi — internetni tekshiring'); });
   },
   saveWal:function(el){
