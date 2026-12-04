@@ -137,6 +137,12 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
 .wallet.c-X{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
 .curadd{margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.55);border:1px solid rgba(47,124,246,.25)}
 .curadd.hide{display:none}
+/* kategoriyalarni tahrirlash: qizil ✕ belgisi */
+.chip.ed{position:relative;padding-right:16px}
+.chips:has(.ed){padding-top:8px}
+.chip .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--exp);color:#fff;font:700 12px/22px inherit;text-align:center;font-style:normal;box-shadow:0 2px 6px rgba(229,72,77,.4)}
+.edbtn{border:0;background:none;color:var(--accent);font:600 14px inherit;padding:2px 4px;cursor:pointer}
+.hrow{display:flex;align-items:center;justify-content:space-between;margin:20px 4px 8px}.hrow h2{margin:0}
 .seg button.plus{flex:0 0 44px;font-weight:700;font-size:18px}
 .wallet.addw{min-width:120px;background:rgba(255,255,255,.55);border:2px dashed rgba(47,124,246,.45);color:var(--acc,#2f7cf6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;font-size:13px;font-weight:600}
 .wallet.addw::before,.wallet.addw::after{display:none}
@@ -880,6 +886,27 @@ function renderPlans(){
   $('#view').innerHTML=h;
 }
 
+/* kategoriya tugmachasi: tahrirlash rejimida burchagida qizil ✕ (o'chirish) */
+var CATED={e:false,i:false};
+function catFixed(c){ return /_other$/.test(c.id); }
+function catChip(c,ed,act,extra,on){
+  if(ed) return '<span class="chip ed" data-act="editCat" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+(extra||'')+(catFixed(c)?'':'<i class="x" data-act="catX" data-id="'+esc(c.id)+'" aria-label="O‘chirish">✕</i>')+'</span>';
+  return '<button class="chip'+(on?' on':'')+'" data-act="'+act+'" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+(extra||'')+'</button>';
+}
+function catDelNow(id){
+  var c=catOf(id); if(!c||catFixed(c)) return;
+  var idx=S.cats.indexOf(c), oth=c.t+'_other';
+  var txIds=S.tx.filter(function(x){return x.c===id;}).map(function(x){return x.id;});
+  var recIds=S.rec.filter(function(r){return r.c===id;}).map(function(r){return r.id;});
+  S.tx.forEach(function(x){ if(x.c===id) x.c=oth; }); S.rec.forEach(function(r){ if(r.c===id) r.c=oth; });
+  S.cats=S.cats.filter(function(z){return z.id!==id;});
+  if(stack.indexOf('txSheet')>=0 && F.c===id) F.c=null;
+  save(); render(); if(stack.indexOf('txSheet')>=0) drawForm(); hap('warn');
+  toastUndo('O‘chirildi: '+c.e+' '+c.name+(txIds.length?' ('+txIds.length+' ta yozuv “Boshqa”ga o‘tdi)':''),function(){
+    S.cats.splice(Math.min(idx,S.cats.length),0,c);
+    S.tx.forEach(function(x){ if(txIds.indexOf(x.id)>=0) x.c=id; }); S.rec.forEach(function(r){ if(recIds.indexOf(r.id)>=0) r.c=id; });
+    save(); render(); if(stack.indexOf('txSheet')>=0) drawForm(); hap('ok'); });
+}
 function renderSet(){
   var sync = !hasCloud ? '📱 Ma’lumotlar shu iPhone’da saqlanmoqda — vaqti-vaqti bilan “Zaxira nusxa” olib qo‘ying'
     : syncState==='ok' ? '☁️ Telegram bulutiga saqlangan — telefon almashtirsangiz ham yo‘qolmaydi'
@@ -913,11 +940,14 @@ function renderSet(){
     '<button class="btn block" data-act="rnow">🔄 Kursni hozir yangilash</button>'+
   '</div>';
   h+='<h2>Hisoblar</h2><div class="card list" style="padding:4px 16px">'+S.wallets.map(function(w){ var v=walBalance(w);
-    return '<div class="item" data-act="editWal" data-id="'+esc(w.id)+'"><div class="ico" style="background:rgba(255,255,255,.6)">'+esc(w.e)+'</div><div class="grow"><div>'+esc(w.name)+'</div><div class="small muted">Qoldiq: '+amt(v,w.cur)+'</div></div><span class="muted">›</span></div>'; }).join('')+
+    var row='<div class="'+(isBaseW(w.id)||S.wallets.length<2?'item':'tx')+'" data-act="editWal" data-id="'+esc(w.id)+'"><div class="ico" style="background:rgba(255,255,255,.6)">'+esc(w.e)+'</div><div class="grow"><div>'+esc(w.name)+'</div><div class="small muted">Qoldiq: '+amt(v,w.cur)+'</div></div><span class="muted">›</span></div>';
+    /* asosiy 3 hisobdan boshqasini chapga surib o'chirish mumkin */
+    return (isBaseW(w.id)||S.wallets.length<2)?row:'<div class="sw"><button class="swdel" data-act="delWal" data-id="'+esc(w.id)+'" aria-label="O‘chirish"><span>🗑</span>O‘chirish</button>'+row+'</div>'; }).join('')+
     '</div><button class="btn block" style="margin-top:0" data-act="editWal" data-id="">+ Hisob qo‘shish</button>';
   ['e','i'].forEach(function(t){
-    h+='<h2>'+(t==='e'?'Chiqim':'Kirim')+' kategoriyalari</h2><div class="card"><div class="chips">'+
-      S.cats.filter(function(c){return c.t===t;}).map(function(c){ return '<button class="chip" data-act="editCat" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+(c.limit>0?' · '+limAmt(c):'')+'</button>'; }).join('')+
+    var ed=!!CATED[t];
+    h+='<div class="hrow"><h2>'+(t==='e'?'Chiqim':'Kirim')+' kategoriyalari</h2><button class="edbtn" data-act="catEdS" data-t="'+t+'">'+(ed?'Tayyor':'✏️ Tahrirlash')+'</button></div><div class="card"><div class="chips">'+
+      S.cats.filter(function(c){return c.t===t;}).map(function(c){ return catChip(c,ed,'editCat',c.limit>0?' · '+limAmt(c):''); }).join('')+
       '<button class="chip" style="border-style:dashed" data-act="editCat" data-id="" data-t="'+t+'">+ Yangi</button></div></div>';
   });
   h+='<h2>Ma’lumotlar</h2><div class="card list" style="padding:4px 16px">'+
@@ -1023,12 +1053,9 @@ function drawForm(){
   if(X || same.length===1){ sub.style.display='none'; sub.innerHTML=''; }
   else if(!same.length){ sub.style.display=''; var cw=walOf(F.w); sub.innerHTML='<div class="small muted" style="margin:0 4px">'+esc(CURS[F.cur].name)+' hisobi yo‘q — summa kurs bo‘yicha “'+esc(cw.e+' '+cw.name)+'” hisobiga yoziladi</div>'; }
   else { sub.style.display=''; sub.innerHTML=same.map(function(w){ return '<button class="chip'+(F.w===w.id?' on':'')+'" data-act="fwal" data-id="'+esc(w.id)+'">'+esc(w.e+' '+w.name)+'</button>'; }).join(''); }
-  if(!X) $('#txCats').innerHTML=(F.catEdit?'<div class="small muted" style="width:100%;margin:0 4px 2px">O‘zgartirish yoki o‘chirish uchun kategoriyani bosing</div>':'')+
-    catsFor(F.t).map(function(c){ return F.catEdit
-      ? '<button class="chip" style="border-style:dashed" data-act="editCat" data-id="'+esc(c.id)+'">✏️ '+esc(c.e+' '+c.name)+'</button>'
-      : '<button class="chip'+(F.c===c.id?' on':'')+'" data-act="fcat" data-id="'+esc(c.id)+'">'+esc(c.e+' '+c.name)+'</button>'; }).join('')+
-    '<button class="chip" style="border-style:dashed" data-act="editCat" data-id="" data-t="'+F.t+'">+ Yangi</button>'+
-    '<button class="chip'+(F.catEdit?' on':'')+'" data-act="catEditT" aria-label="Kategoriyalarni tahrirlash">'+(F.catEdit?'✓ Tayyor':'<span style="font-size:18px;line-height:1">⚙️</span>')+'</button>';
+  if(!X) $('#txCats').innerHTML=catsFor(F.t).map(function(c){ return catChip(c,!!F.catEdit,'fcat','',F.c===c.id); }).join('')+
+    (F.catEdit?'<button class="chip" style="border-style:dashed" data-act="editCat" data-id="" data-t="'+F.t+'">+ Yangi</button><button class="chip on" data-act="catEditT">✓ Tayyor</button>'
+              :'<button class="chip" style="border-style:dashed" data-act="catEditT" aria-label="Kategoriyalarni tahrirlash">✏️ Tahrirlash</button>');
   $('#txWal').innerHTML=S.wallets.map(function(w){ return '<button class="chip'+(F.w===w.id?' on':'')+'" data-act="fwal" data-id="'+esc(w.id)+'">'+esc(w.e+' '+w.name)+'</button>'; }).join('');
   $('#txWal2').innerHTML=S.wallets.map(function(w){ return '<button class="chip'+(F.w2===w.id?' on':'')+'" data-act="fwal2" data-id="'+esc(w.id)+'"'+(w.id===F.w?' disabled':'')+'>'+esc(w.e+' '+w.name)+'</button>'; }).join('');
   $('#amt2Wrap').style.display=(X && F.cur!==F.cur2)?'':'none';
@@ -1480,6 +1507,8 @@ var A={
       else S.settings.hc.push(c);
       save(); render(); hap('ok'); toast(CURS[c].name+' olib tashlandi'); }); },
   catEditT:function(){ F.catEdit=!F.catEdit; drawForm(); hap(); },
+  catEdS:function(el){ var t=el.dataset.t; CATED[t]=!CATED[t]; render(); hap(); },
+  catX:function(el){ catDelNow(el.dataset.id); },
   curPlus:function(el){ var b=$('#'+((el&&el.dataset.p)||'cur')+'Add'); if(b){ b.classList.toggle('hide'); hap(); if(!b.classList.contains('hide')) setTimeout(function(){ b.scrollIntoView({block:'nearest',behavior:'smooth'}); },50); } },
   curNew:function(el){
     var p=el.dataset.p||'cur', ci=$('#'+p+'Code');
