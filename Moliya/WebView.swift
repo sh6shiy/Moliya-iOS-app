@@ -10,6 +10,11 @@ struct WebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "copy")
+        // Oynalar (masalan "Yangi yozuv") pastida "Saqlash" tugmasi to'liq ko'rinishi uchun qo'shimcha joy
+        let css = ".sheet .in{padding-bottom:calc(120px + env(safe-area-inset-bottom)) !important}"
+        let js = "var s=document.createElement('style');s.textContent='\(css)';document.head.appendChild(s);"
+        config.userContentController.addUserScript(
+            WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         if #available(iOS 14.0, *) {
             config.defaultWebpagePreferences.allowsContentJavaScript = true
         }
